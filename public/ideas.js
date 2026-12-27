@@ -59,6 +59,9 @@ const HI = {
 const hiPix = (c, k, x, y) => HI[k][2].split('/').forEach((r, j) => [...r].forEach((q, i) => K[q] && R(c, Math.round(x) + i, Math.round(y) + j, 1, 1, K[q])));
 const hiImg = (k, n = 48) => { const [v, c] = mk(8, 8); hiPix(c, k, 0, 0); return `<img alt="" src="${v.toDataURL()}" width="${n}" height="${n}" style="image-rendering:pixelated">` };
 
+/* always offered; when there's no one on the other end yet, it says so and leads to the invite */
+const littleRow = f => { const on = f.net && f.net.with; return `<button data-a="${on ? 'little' : 'invite'}"><span>Leave a little something<small>${on ? 'One tap, no words needed' : f.net ? esc(f.name) + ' hasn’t opened your invite yet. Send it again?' : esc(f.name) + ' isn’t at this camp yet. Invite them first.'}</small></span></button>` };
+
 /* ---------- where they sit in the scene ---------- */
 let bye = null;   // the animal on its way out
 const spotV = (w, h) => { const g = geo(w, h); return [w / 2 + Math.min(22, w * .16), g.hz + (h - g.hz) * .73] }, spotH = (w, h) => { const g = geo(w, h); return [Math.max(5, g.fx - 40), g.hz + (h - g.hz) * .73] };

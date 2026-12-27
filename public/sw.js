@@ -11,7 +11,9 @@ self.addEventListener('fetch', e => {
 });
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json() } catch { }
-  e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'Something’s by the fire', { body: d.body || '', tag: d.camp || 'tend', icon: 'icon-192.png', data: { camp: d.camp } }), self.navigator.setAppBadge ? self.navigator.setAppBadge(1).catch(() => { }) : 0]))
+  /* clear the last one from this camp first: reusing its tag would swap the words without popping up again */
+  const tag = d.camp || 'tend', show = async () => { for (const n of await self.registration.getNotifications().catch(() => [])) if (n.tag.startsWith(tag)) n.close(); await self.registration.showNotification(d.title || 'Something’s by the fire', { body: d.body || '', tag: `${tag}-${Date.now()}`, icon: 'icon-192.png', data: { camp: d.camp } }) };
+  e.waitUntil(Promise.all([show(), self.navigator.setAppBadge ? self.navigator.setAppBadge(1).catch(() => { }) : 0]))
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const camp = e.notification.data && e.notification.data.camp;

@@ -33,12 +33,12 @@ export const seal = async (sub, text) => {
   const box = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, join(enc.encode(text), new Uint8Array([2]))));
   return join(salt, new Uint8Array([0, 0, 16, 0, pub.length]), pub, box);
 };
-/* true: delivered. false: that phone is gone, forget it. null: something else, keep it. */
+/* Says what the push service answered: 201 is on its way, 404 or 410 means that phone is gone. */
 export const send = async (sub, auth, note) => {
   try {
-    const r = await fetch(sub.endpoint, { method: 'POST', headers: { authorization: auth, ttl: '259200', urgency: 'normal', topic: note.topic, 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream' }, body: await seal(sub, JSON.stringify(note)) });
-    if (r.ok) return true;
-    console.log('push', r.status, (await r.text()).slice(0, 200));
-    return r.status === 404 || r.status === 410 ? false : null;
-  } catch (e) { console.log('push', String(e)); return null }
+    const r = await fetch(sub.endpoint, { method: 'POST', headers: { authorization: auth, ttl: '259200', urgency: 'high', topic: note.topic, 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream' }, body: await seal(sub, JSON.stringify(note)) });
+    const why = r.ok ? '' : (await r.text()).slice(0, 120);
+    console.log({ push: r.status, why, to: new URL(sub.endpoint).hostname });
+    return { status: r.status, why };
+  } catch (e) { console.log({ push: 0, why: String(e) }); return { status: 0, why: 'unreachable' } }
 };

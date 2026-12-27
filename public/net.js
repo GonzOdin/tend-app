@@ -27,7 +27,7 @@ const fromCur = f => {
 const take = (f, v, quiet) => {
   const N = f.net; if (!N || N.id !== v.id) return;
   if (v.closed) { part(f, 'This campsite is just yours now. Your drawings are still in the sketchbook.'); return }
-  const sig = () => JSON.stringify([f.game, N.with, f.here, f.hair, f.skin, f.shirt, f.talk, f.stage]), was = sig(), came = v.them && !N.with && !quiet;
+  const sig = () => JSON.stringify([f.game, N.with, f.here, f.hair, f.skin, f.shirt, f.talk, f.stage]), was = sig(), came = v.them && !N.with && !quiet, had = N.cur;
   if (v.them) { N.with = v.them.name; f.hair = v.them.look.hair; f.skin = v.them.look.skin; f.shirt = v.them.look.shirt; if (!v.invite) delete N.invite }
   f.here = !!v.here; f.mutual = 1; N.cur = v.cur; let n = 0, last = null;
   for (const r of v.rounds) {
@@ -41,6 +41,7 @@ const take = (f, v, quiet) => {
   if (!f.stage) { f.stage = 1; f.acts = Math.max(1, f.acts); f.lit = today() }
   const here = cur === f.id && view !== 'home'; if (n && here && !quiet) { fx('chime'); grow(f, n, '') } else if (n) { f.acts += n; while (f.stage < 4 && f.acts >= NEED[f.stage + 1]) f.stage++; deliver(f) }
   save(); if (came) toast(`${N.with} found the campsite.`);
+  else if (!quiet && had && view !== 'draw' && v.cur.by === 'them' && v.cur.ph === 'guess' && !(had.n === v.cur.n && had.ph === 'guess')) { fx('chime'); toast(`${f.name} left a drawing by the fire.`) }
   if (sig() !== was || n) { if (view === 'home') drawHome(); else if (here) { if (view === 'draw') playUI(); sync() } }
 };
 /* the camp is no longer shared: keep everything here, as a camp of your own */
@@ -55,12 +56,14 @@ const hangUp = () => { clearTimeout(lineT); if (line) { const w = line; line = n
 const listen = () => {
   const f = S && F(), id = !document.hidden && view !== 'home' && f && f.net ? f.net.id : ''; if (id === lineFor && line && line.readyState < 2) return; hangUp(); if (!id) return;
   lineFor = id; let w; try { w = new WebSocket(location.origin.replace(/^http/, 'ws') + `/api/camp/${id}/live`, ['tend', f.net.key]) } catch { return } line = w;
-  w.onopen = () => { lineN = 0; pull(f) }; w.onmessage = e => { if (e.data === 'look') pull(f) };
+  w.onopen = () => { lineN = 0; pull(f); if (!document.hasFocus()) w.send('away') }; w.onmessage = e => { if (e.data === 'look') pull(f) };
   w.onclose = () => { if (line !== w) return; line = null; lineFor = ''; lineT = setTimeout(listen, Math.min(60000, 2000 * 2 ** lineN++)) }
 };
 setInterval(() => { if (document.hidden) return; if (line && line.readyState === 1) line.send('ping') }, 25000);
 setInterval(() => { if (!document.hidden && S && view === 'home') pullAll() }, 60000);
 document.addEventListener('visibilitychange', () => { if (!S) return; if (document.hidden) hangUp(); else { pullAll(); listen(); navigator.clearAppBadge?.().catch(() => { }) } });
+/* open but not the window you're using: an alert still helps */
+for (const [ev, m] of [['blur', 'away'], ['focus', 'back']]) addEventListener(ev, () => { if (line && line.readyState === 1) line.send(m) });
 addEventListener('pagehide', hangUp); addEventListener('online', () => { if (S) { pullAll(); listen() } });
 
 /* ---------- draw and guess, on two phones ---------- */
@@ -125,7 +128,11 @@ const subAll = async () => { const s = await (await navigator.serviceWorker.read
 const alertsOn = async () => {
   if (IOS && !APP) { A.homescreen(); return } if (!('serviceWorker' in navigator && 'PushManager' in window)) { toast('This browser can’t show alerts.'); return }
   if (await Notification.requestPermission() !== 'granted') { toast('Alerts are off for Tend in your phone’s settings.'); return }
-  try { const r = await navigator.serviceWorker.ready, k = await getKey(); if (!await r.pushManager.getSubscription()) await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(k) }); S.alerts = 1; save(); toast(await subAll() ? 'You’ll get one alert when it’s your turn.' : 'Alerts are on. Some camps couldn’t be reached, so open Tend again later.') } catch { toast('Couldn’t turn alerts on. Try again.') }
+  try { const r = await navigator.serviceWorker.ready, k = await getKey(); if (!await r.pushManager.getSubscription()) await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(k) }); S.alerts = 1; save(); toast(await subAll() ? 'You’ll get one alert when it’s your turn.' : 'Alerts are on. Some camps couldn’t be reached, so open Tend again later.') } catch { toast('This browser wouldn’t turn alerts on. Private windows can’t get them.') }
+};
+const tryAlert = async () => {
+  const f = S.f.find(f => f.net); if (!f) { toast('Invite a friend first, then try it.'); return }
+  try { await subAll(); const r = (await op(f, { op: 'try' })).said, good = r.some(q => q.status >= 200 && q.status < 300); toast(good ? 'Sent. If nothing pops up, check Focus and your notification settings.' : r.length ? `The alert service said no (${r[0].status} ${r[0].why}).` : 'This browser isn’t signed up for alerts. Turn them off and on again.') } catch (e) { sorry(e) }
 };
 const alertsOff = async () => { S.alerts = 0; save(); try { const s = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (s) { for (const f of S.f) if (f.net) op(f, { op: 'unsub', endpoint: s.endpoint }).catch(() => { }); await s.unsubscribe() } } catch { } toast('No more alerts.') };
 
@@ -148,12 +155,12 @@ const homeSheet = async other => {
 D.addEventListener('close', () => { if (TO.parentNode === D) document.body.append(TO); if (location.hash.startsWith('#move=')) history.replaceState(null, '', location.pathname) });
 
 const settings = () => { startMe(); const on = S.alerts; getKey().catch(() => { });
-  sheet(`<h2 id="dT">Settings</h2><p>You, as your friends see you.</p>${looks()}${nameBox()}<div class="rows">${APP ? '' : '<button class="go" data-a="homescreen"><span>Put Tend on your Home Screen<small style="color:#5b2f14">Full screen, with alerts, and it won’t get cleared</small></span></button>'}<button data-a="${on ? 'alertsoff' : 'alerts'}"><span>Tell me when it’s my turn: ${on ? 'on' : 'off'}<small>One alert when something arrives. Never a reminder.</small></span></button><button data-a="snd"><span>Fire sound: ${S.snd ? 'on' : 'off'}</span></button><button data-a="moving"><span>Move to another phone</span></button><button data-a="paste"><span>I have an invite or a code</span></button></div><label style="margin-top:14px"><span>Season</span><select id="sea">${[['', 'Follow the calendar'], ['winter', 'Winter'], ['spring', 'Spring'], ['summer', 'Summer'], ['fall', 'Fall']].map(([v, l]) => `<option value="${v}"${v === S.season ? ' selected' : ''}>${l}</option>`).join('')}</select></label><div class="two"><button class="go" data-a="meok" style="grid-column:1/-1">Done</button></div><p class="fine">Shared with a friend: your name and look, the drawings, the fire, and when you’re at their camp. Only on this phone: memories, skies, cabins, and how often you like to talk.</p>`); $('#mn').value = me.name; drawMe(); then = null };
+  sheet(`<h2 id="dT">Settings</h2><p>You, as your friends see you.</p>${looks()}${nameBox()}<div class="rows">${APP ? '' : '<button class="go" data-a="homescreen"><span>Put Tend on your Home Screen<small style="color:#5b2f14">Full screen, with alerts, and it won’t get cleared</small></span></button>'}<button data-a="${on ? 'alertsoff' : 'alerts'}"><span>Tell me when it’s my turn: ${on ? 'on' : 'off'}<small>One alert when something arrives. Never a reminder.</small></span></button>${on ? '<button data-a="tryalert"><span>Send me a test alert</span></button>' : ''}<button data-a="snd"><span>Fire sound: ${S.snd ? 'on' : 'off'}</span></button><button data-a="moving"><span>Move to another phone</span></button><button data-a="paste"><span>I have an invite or a code</span></button></div><label style="margin-top:14px"><span>Season</span><select id="sea">${[['', 'Follow the calendar'], ['winter', 'Winter'], ['spring', 'Spring'], ['summer', 'Summer'], ['fall', 'Fall']].map(([v, l]) => `<option value="${v}"${v === S.season ? ' selected' : ''}>${l}</option>`).join('')}</select></label><div class="two"><button class="go" data-a="meok" style="grid-column:1/-1">Done</button></div><p class="fine">Shared with a friend: your name and look, the drawings, the fire, and when you’re at their camp. Only on this phone: memories, skies, cabins, and how often you like to talk.</p>`); $('#mn').value = me.name; drawMe(); then = null };
 
 const NET = {
   look(b) { me.look[b.dataset.k] = b.dataset.c; b.parentNode.querySelectorAll('button').forEach(q => q.setAttribute('aria-checked', q === b)); drawMe() },
   meok() { if (!keepMe()) return; const t = then; then = null; shut(); if (view === 'home') drawHome(); else sync(); if (t) A[t]() },
-  settings, homescreen() { homeSheet() }, moving() { homeSheet(1) }, alerts() { alertsOn() }, alertsoff() { alertsOff(); settings() },
+  settings, homescreen() { homeSheet() }, moving() { homeSheet(1) }, alerts() { alertsOn().then(() => { if (D.open && S.alerts && document.querySelector('dialog [data-a=alerts]')) settings() }) }, tryalert() { tryAlert() }, alertsoff() { alertsOff(); settings() },
   snd() { S.snd = !S.snd; S.snd ? sound() : hush(); settings() },
   add() { if (!S.me) { hello(); return } sheet(`<h2 id="dT">Light a new fire</h2><p>Someone you’d like to keep close.</p><label><span>Their name</span><input id="nm" data-enter="make" autocomplete="off" maxlength="24"></label><label><span>How often you two usually talk</span><select id="nc">${CAD.map(([v, l]) => `<option value="${v}"${v === 30 ? ' selected' : ''}>${l}</option>`).join('')}</select></label><p class="fine" style="margin:-6px 0 14px">Only you see this. It sets how slowly the fire burns down.</p><div class="rows"><button class="go" data-a="make"><span>Invite them to play<small style="color:#5b2f14">Draw and guess, each on your own phone</small></span></button><button data-a="makesolo"><span>Keep it just for me<small>You can invite them later</small></span></button><button data-a="paste"><span>I have an invite or a code</span></button></div>`) },
   makesolo() { const n = $('#nm').value.trim(); if (!n) { $('#nm').focus(); return } const f = newCamp(n, +$('#nc').value); S.f.push(f); save(); shut(); cur = f.id; go('camp') },

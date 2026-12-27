@@ -53,7 +53,10 @@ export class Camp extends DurableObject {
   }
 
   seat(h) { const c = this.load(); return !c ? null : c.seats.a?.h === h ? 'a' : c.seats.b?.h === h ? 'b' : null }
-  live(s) { const now = Date.now(); return this.ctx.getWebSockets(s).some(w => w.readyState === 1 && now - Math.max(w.deserializeAttachment()?.t || 0, +(this.ctx.getWebSocketAutoResponseTimestamp(w) || 0)) < 7e4) }
+  /* here: the camp is open on their screen. looking: and it's the window they're using. */
+  open(s) { const now = Date.now(); return this.ctx.getWebSockets(s).filter(w => w.readyState === 1 && now - Math.max(w.deserializeAttachment()?.t || 0, +(this.ctx.getWebSocketAutoResponseTimestamp(w) || 0)) < 7e4) }
+  live(s) { return this.open(s).length > 0 }
+  looking(s) { return this.open(s).some(w => !w.deserializeAttachment()?.away) }
   view(s, since) {
     const c = this.c, o = other(s); if (c.closed) return { id: c.id, closed: true };
     const g = c.cur, mine = g.by === s;
@@ -98,6 +101,7 @@ export class Camp extends DurableObject {
       case 'me': me.name = cleanName(d.name) || me.name; me.look = cleanLook(d.look); this.save(); this.tell(o); return done();
       case 'sub': if (!goodSub(d.sub)) return no(400, 'sub'); me.subs = [...me.subs.filter(q => q.endpoint !== d.sub.endpoint), { endpoint: d.sub.endpoint, p256dh: d.sub.p256dh, auth: d.sub.auth }].slice(-4); this.save(); return done();
       case 'unsub': me.subs = me.subs.filter(q => q.endpoint !== d.endpoint); this.save(); return done();
+      case 'try': if (now - (this.tried || 0) < 4000) return no(429, 'busy'); this.tried = now; return done({ said: await this.ring(s, { title: 'Alerts are working', body: 'This is how it looks when it’s your turn.' }) });
       case 'invite': c.invite = { h: fh, seat: o }; this.save(); return done({ invite: fresh });
       case 'leave':                                                              // drawings go now; the empty shell stays a while so the other phone finds out
         this.sql.exec('DELETE FROM round'); this.c = { id: c.id, closed: now, seats: { a: c.seats.a && { h: c.seats.a.h }, b: c.seats.b && { h: c.seats.b.h } } }; this.save();
@@ -114,15 +118,13 @@ export class Camp extends DurableObject {
   }
 
   tell(s) { for (const w of this.ctx.getWebSockets(s)) try { w.send('look') } catch { } }
-  /* one alert when something arrives, none if they are already sitting there, and never a reminder */
-  alert(s, note) {
-    const c = this.c, seat = c.seats[s]; if (!seat?.subs?.length || this.live(s)) return;
-    const full = { ...note, camp: c.id, topic: c.id }, { origin } = c;
-    this.ctx.waitUntil((async () => {
-      const hub = this.env.HUB.getByName('hub'), gone = [];
-      await Promise.all(seat.subs.map(async q => { if (await send(q, await hub.auth(new URL(q.endpoint).origin, origin), full) === false) gone.push(q.endpoint) }));
-      const now = this.c?.seats?.[s]; if (gone.length && now?.subs) { now.subs = now.subs.filter(q => !gone.includes(q.endpoint)); this.save() }
-    })().catch(e => console.log('alert', String(e))));
+  /* one alert when something arrives, none if they are looking right at it, and never a reminder */
+  alert(s, note) { if (this.c.seats[s]?.subs?.length && !this.looking(s)) this.ctx.waitUntil(this.ring(s, note).catch(e => console.log('alert', String(e)))) }
+  async ring(s, note) {
+    const { id, origin, seats } = this.c, full = { ...note, camp: id, topic: id }, hub = this.env.HUB.getByName('hub'), gone = [];
+    const said = await Promise.all(seats[s].subs.map(async q => { const r = await send(q, await hub.auth(new URL(q.endpoint).origin, origin), full); if (r.status === 404 || r.status === 410) gone.push(q.endpoint); return r }));
+    const now = this.c?.seats?.[s]; if (gone.length && now?.subs) { now.subs = now.subs.filter(q => !gone.includes(q.endpoint)); this.save() }
+    return said;
   }
 
   /* an open line while someone is looking at the camp, so the other phone updates by itself */
@@ -131,7 +133,7 @@ export class Camp extends DurableObject {
     const [mine, theirs] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(theirs, [s]); theirs.serializeAttachment({ t: Date.now() }); this.tell(other(s));
     return new Response(null, { status: 101, webSocket: mine, headers: { 'sec-websocket-protocol': 'tend' } });
   }
-  webSocketMessage() { }
+  webSocketMessage(w, m) { if (m === 'away' || m === 'back') w.serializeAttachment({ t: Date.now(), away: m === 'away' }) }
   webSocketClose(w, c) { try { w.close(c === 1005 || c === 1006 ? 1000 : c) } catch { } this.left(w) }
   webSocketError(w) { this.left(w) }
   left(w) { const c = this.load(), s = this.ctx.getTags(w)[0]; if (c && !c.closed && s) this.tell(other(s)) }

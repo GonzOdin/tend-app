@@ -1,53 +1,17 @@
-# App: Tend
+# Tend, campsite version
 
-You are working in the Tend PWA source at `C:\Users\jlgon\ClaudeProjects\tend\app\`.
+A campsite for you and each friend: take turns drawing for each other to guess, and keep a shared fire lit. This branch replaces the garden version, which is still on `master`. The product brief in Notion is the source of truth.
 
-## What this is
-Tend — a Progressive Web App for low-stakes social coordination and relationship tending. React + Leaflet + Supabase. Three tabs: Garden / Map / Schedule. Pixel/Animal Crossing aesthetic.
+## How it's built
+- Cloudflare Worker named `tend` (`src/`), with one small SQLite-backed Durable Object per friendship (`Camp`) and one shared desk (`Hub`) for alert keys, moving to a new phone, and rate limits.
+- Plain HTML and scripts in `public/`, no build step and no framework. The scripts share one global scope and load in the order listed in `index.html`: room, things, play, land, app, net, start.
+- `npm run dev`, `npm test`, `python3 test/play.py`, `npm run deploy`.
 
-## Stack
-- **Framework:** Vite 8 + React
-- **Map:** react-leaflet + Leaflet (CartoDB Voyager tiles, no API key)
-- **Backend:** Supabase (auth, database, realtime, push)
-- **PWA:** vite-plugin-pwa (Workbox) — installed with --legacy-peer-deps due to Vite 8 peer dep lag
-- **Styles:** CSS custom properties (no CSS framework); tokens in `src/styles/tokens.css`
-
-## File structure
-```
-src/
-├── App.jsx              ← tab shell (Garden / Map / Schedule)
-├── App.css              ← app shell layout, tab bar
-├── index.css            ← global reset, base styles
-├── screens/
-│   ├── Garden.jsx       ← home screen (02_garden)
-│   ├── Map.jsx          ← map screen (03_map)
-│   └── Schedule.jsx     ← schedule tab (04_schedule)
-├── components/          ← shared UI components (built in 02+)
-├── lib/
-│   └── supabase.js      ← Supabase client init
-└── styles/
-    └── tokens.css       ← all CSS custom properties (colors, spacing, animation)
-```
-
-## Environment
-Copy `.env.example` to `.env` and fill in your Supabase credentials:
-```
-VITE_SUPABASE_URL=
-VITE_SUPABASE_ANON_KEY=
-```
-Never commit `.env`.
-
-## Running locally
-```bash
-npm run dev
-```
-
-## Build stages
-This app is built in stages — see `C:\Users\jlgon\ClaudeProjects\tend\CONTEXT.md` for the pipeline. Current stage: check status table there. Do not build ahead of the current stage.
-
-## Key conventions
-- Mobile-first, max-width 480px centered on desktop
-- Warm palette — all colors via CSS vars from tokens.css, never hardcoded hex
-- No image sharing — emojis only throughout the app
-- Garden is the home screen (default tab), not the map
-- Neurodivergent-friendly: never guilt-inducing, no streak punishment
+## Rules to keep
+- Never guilt-inducing: no streaks, no punishment for being away, no reminders.
+- Real contact always earns more than tapping.
+- No image sharing. Drawings are 16 by 16 pixels and made in the app.
+- Memories, sky, cabin and how often someone likes to talk never leave their phone. If that has to change, ask James first.
+- The word being drawn is never sent to the guesser until the round is over.
+- Old saves must keep loading (`upgrade()` in `public/app.js`).
+- iPhone first: test text entry, double taps and the Home Screen version.

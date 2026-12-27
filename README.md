@@ -1,16 +1,34 @@
-# React + Vite
+# Tend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A campsite for you and each friend. You take turns drawing pixel pictures for each other to guess, and every finished round feeds a fire you can both see.
 
-Currently, two official plugins are available:
+## What lives where
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Shared between the two of you (Cloudflare) | Only on each person's phone |
+| --- | --- |
+| First names and how you look | Memories and the night sky |
+| Drawings, guesses and whose turn it is | The cabin and everything in it |
+| When the fire was last fed | How often you like to talk |
+| Whether you're both there right now | Which friends you have camps with |
 
-## React Compiler
+- **One small store per friendship.** It wakes when someone plays and sleeps the rest of the time.
+- **Invites work once.** The secret sits after the `#` in the link, so it never reaches a server log.
+- **The word stays on the server** until the round is over, so nobody can peek.
+- **One alert when something arrives, never a reminder.** The alert signing key makes itself the first time it's needed, so there are no secrets to set up.
+- **How bright the fire looks follows each person's own rhythm**, which the other person never sees.
+- **Moving to the Home Screen or a new phone** uses a one-hour code. Everything is locked on the phone first, so the server only holds a sealed box.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Putting it online
 
-## Expanding the ESLint configuration
+It runs as a Cloudflare Worker named `tend`. From a computer signed in to Cloudflare: `npm install`, then `npm run deploy`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Working on it
+
+```
+npm install
+npm run dev                     # http://localhost:8787
+npm test                        # the server's rules, privacy and alerts
+python3 test/play.py            # two simulated phones play a few rounds (needs Playwright and Chrome)
+```
+
+`src/` is the server. `public/` is the game: `app.js` (campsite and sky), `room.js` and `things.js` (cabin), `land.js` (home trail), `play.js` (drawing), `net.js` (friends, invites, alerts).

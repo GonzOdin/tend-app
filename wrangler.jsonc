@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tend",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "CAMP", "class_name": "Camp" },
+      { "name": "HUB", "class_name": "Hub" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Camp", "Hub"] }],
+  // only our own error notes are kept: a full request log would hold the keys that open a camp
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
+}

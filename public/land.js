@@ -24,7 +24,7 @@ const campBits = (c, f, cx, h, t) => {
   f.yard.slice(-6).forEach(q => icon(c, q.g, Math.round(cx + q.x * .95) - 4, Math.round(g.hz + g.g * (.12 + q.y * .5)) - 8));
   seat(c, fx0 - 23, g.fy - 10); if (f.here || f.sat === today()) { seat(c, fx0 + 13, g.fy - 9); person(c, fx0 + 14, g.fy - 11, f.hair, f.skin, f.shirt) }
   if (f.game && f.game.px && f.game.ph !== 'pick') easel(c, cx + 56, g.fy + 4, f);
-  fire(c, fx0, g.fy, L, t, sn, 0); sign(c, cx + 24, g.cy + 8, signText(f.name))
+  ideasHome(c, f, cx, g); fire(c, fx0, g.fy, L, t, sn, 0); sign(c, cx + 24, g.cy + 8, signText(f.name))
 };
 const washCv = mkLazy();
 const paintHome = (c, w, h, sx, t, moving) => {

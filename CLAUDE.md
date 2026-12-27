@@ -4,8 +4,9 @@ A campsite for you and each friend: take turns drawing for each other to guess, 
 
 ## How it's built
 - Cloudflare Worker named `tend` (`src/`), with one small SQLite-backed Durable Object per friendship (`Camp`) and one shared desk (`Hub`) for alert keys, moving to a new phone, and rate limits.
-- Plain HTML and scripts in `public/`, no build step and no framework. The scripts share one global scope and load in the order listed in `index.html`: room, things, play, land, app, net, start.
-- `npm run dev`, `npm test`, `python3 test/play.py`, `npm run deploy`.
+- Plain HTML and scripts in `public/`, no build step and no framework. The scripts share one global scope and load in the order listed in `index.html`: room, things, play, ideas, land, app, net, start.
+- `ideas.js` holds ideas being tried. They only show when "Try new ideas" is on in Settings (`S.lab`); with it off the game must play exactly as before.
+- `npm run dev`, `npm test`, `python3 test/play.py`, `python3 test/ideas.py`, `npm run deploy`.
 
 ## Rules to keep
 - Never guilt-inducing: no streaks, no punishment for being away, no reminders.

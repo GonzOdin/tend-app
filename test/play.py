@@ -59,4 +59,4 @@ async def main():
     await R.evaluate("pullAll()"); ok('old phone steps back', await until(R, "!S.f[0].net")); await N.evaluate("A.camp();leave(F());S.f=[];save();go('home')"); await J.evaluate("shut()"); ok('leaving reaches James', await until(J, "!F().net")); ok('he keeps the drawings', await J.evaluate("F().art.length") == 2)
     for p in (J, R, H, N): ok(p.name + ': no page errors', not p.er, p.er)
     await b.close(); print(f'{n - len(bad)} of {n} passed'); print('FAILED:', bad) if bad else None
-asyncio.run(main())
+if __name__ == '__main__': asyncio.run(main())

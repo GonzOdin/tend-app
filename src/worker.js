@@ -11,6 +11,7 @@ const hash = async s => b64(await crypto.subtle.digest('SHA-256', new TextEncode
 const other = s => s === 'a' ? 'b' : 'a';
 const cleanName = s => String(s ?? '').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24).trim();
 const cleanLook = l => { const o = {}; for (const [k, d] of [['hair', '#4a2c22'], ['skin', '#d49a6c'], ['shirt', '#5b86c9']]) o[k] = /^#[0-9a-f]{6}$/.test(l?.[k]) ? l[k] : d; return o };
+const HELLOS = { marsh: 'a marshmallow', cocoa: 'a mug of cocoa', fly: 'a firefly', wrap: 'a warm blanket' };
 const no = (status, error) => ({ status, body: { error } }), yes = body => ({ status: 200, body });
 
 export class Camp extends DurableObject {
@@ -62,7 +63,7 @@ export class Camp extends DurableObject {
     const g = c.cur, mine = g.by === s;
     const rounds = this.sql.exec('SELECT * FROM (SELECT * FROM round WHERE n > ? ORDER BY n DESC LIMIT 60) ORDER BY n', since).toArray().map(r => ({ n: r.n, by: r.who === s ? 'me' : 'them', word: r.word, px: r.px, ok: !!r.ok, tries: JSON.parse(r.tries), at: r.at }));
     return {
-      id: c.id, last: c.last, here: this.live(o), me: { name: c.seats[s].name, look: c.seats[s].look }, alerts: c.seats[s].subs.length, invite: !!c.invite, them: c.seats[o] && { name: c.seats[o].name, look: c.seats[o].look }, rounds,
+      id: c.id, last: c.last, here: this.live(o), me: { name: c.seats[s].name, look: c.seats[s].look }, alerts: c.seats[s].subs.length, invite: !!c.invite, hi: c.hi?.[s] || null, them: c.seats[o] && { name: c.seats[o].name, look: c.seats[o].look }, rounds,
       cur: { n: g.n, by: mine ? 'me' : 'them', ph: g.ph, ...(g.ph === 'guess' ? { px: g.px, hint: g.hint, tries: g.tries, ...(mine ? { word: g.word } : { blanks: mask(g.word, g.hint) }) } : {}) }
     };
   }
@@ -98,6 +99,12 @@ export class Camp extends DurableObject {
         if (d.op === 'hint' && ++g.hint < letters(g.word)) { this.save(); this.tell(o); return done() }
         return this.finish(s, false, done);
       case 'warm': c.last = now; this.save(); this.tell(o); return done();        // "we talked": feeds the fire on both phones
+      case 'hello': {                                                            // a one-tap hello: the newest one waits, three a day at most, and nobody is told if it was seen
+        const what = Object.hasOwn(HELLOS, d.k) ? HELLOS[d.k] : null; if (!what) return no(400, 'hello');
+        const n = c.hiN?.[s] && now - c.hiN[s].t < 20 * 36e5 ? c.hiN[s] : { t: now, n: 0 }; if (n.n >= 3) return done({ plenty: true });
+        c.hiN = { ...c.hiN, [s]: { t: n.t, n: n.n + 1 } }; c.hi = { ...c.hi, [o]: { k: d.k, at: now } }; this.save(); this.tell(o); this.alert(o, { title: `${me.name} left you ${what}`, body: 'It’s by the fire. Nothing to do.' }); return done();
+      }
+      case 'took': if (c.hi?.[s]) { delete c.hi[s]; this.save() } return done();
       case 'me': me.name = cleanName(d.name) || me.name; me.look = cleanLook(d.look); this.save(); this.tell(o); return done();
       case 'sub': if (!goodSub(d.sub)) return no(400, 'sub'); me.subs = [...me.subs.filter(q => q.endpoint !== d.sub.endpoint), { endpoint: d.sub.endpoint, p256dh: d.sub.p256dh, auth: d.sub.auth }].slice(-4); this.save(); return done();
       case 'unsub': me.subs = me.subs.filter(q => q.endpoint !== d.endpoint); this.save(); return done();

@@ -8,7 +8,7 @@ A campsite for you and each friend. You take turns drawing pixel pictures for ea
 | --- | --- |
 | First names and how you look | Memories and the night sky |
 | Drawings, guesses and whose turn it is | The cabin and everything in it |
-| When the fire was last fed | How often you like to talk |
+| When the fire was last fed, and any little something left for the other | How often you like to talk |
 | Whether you're both there right now | Which friends you have camps with |
 
 - **One small store per friendship.** It wakes when someone plays and sleeps the rest of the time.
@@ -29,6 +29,7 @@ npm install
 npm run dev                     # http://localhost:8787
 npm test                        # the server's rules, privacy and alerts
 python3 test/play.py            # two simulated phones play a few rounds (needs Playwright and Chrome)
+python3 test/ideas.py           # the new ideas, switched off and on
 ```
 
-`src/` is the server. `public/` is the game: `app.js` (campsite and sky), `room.js` and `things.js` (cabin), `land.js` (home trail), `play.js` (drawing), `net.js` (friends, invites, alerts).
+`src/` is the server. `public/` is the game: `app.js` (campsite and sky), `room.js` and `things.js` (cabin), `land.js` (home trail), `play.js` (drawing), `ideas.js` (new ideas behind a switch), `net.js` (friends, invites, alerts).

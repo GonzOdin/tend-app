@@ -1,7 +1,7 @@
 """Two simulated phones play a few rounds against the local server (npm run dev in another window)."""
-import asyncio, sys, re
+import asyncio, os, sys
 from playwright.async_api import async_playwright
-U = 'http://127.0.0.1:8787/'; OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/shots/'; bad = []; n = 0
+U = os.environ.get('TEND_URL', 'http://127.0.0.1:8787/'); OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/shots/'; bad = []; n = 0
 def ok(what, v, got=''):
     global n; n += 1
     if not v: bad.append(what)
@@ -26,7 +26,7 @@ async def until(p, js, ms=6000):
     return False
 async def main():
   async with async_playwright() as pw:
-    b = await pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox']); J = await phone(b, 'James'); R = await phone(b, 'Rae')
+    b = await pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'], **({'proxy': {'server': os.environ['HTTPS_PROXY']}} if U.startswith('https') and os.environ.get('HTTPS_PROXY') else {})); J = await phone(b, 'James'); R = await phone(b, 'Rae')
     await J.goto(U); await until(J, "document.querySelector('#mn')"); await J.fill('#mn', 'James'); await J.tap('[data-a=look][data-k=shirt] >> nth=2'); await shot(J, '1-welcome'); await J.tap('dialog [data-a=meok]')
     await J.fill('#nm', 'Rae'); await shot(J, '2-add'); await J.tap('[data-a=make]'); ok('camp made', await until(J, "S.f.length===1&&F()&&F().net&&view==='camp'")); await until(J, "D.open&&document.querySelector('[data-a=first]')"); await shot(J, '3-invite')
     await J.tap('[data-a=first]'); await until(J, "view==='draw'&&F().game.ph==='pick'"); await shot(J, '4-pick'); await J.fill('#ownW', 'Disco Ball'); await J.tap('[data-a=pown]'); ok('own word', await until(J, "F().game.word==='disco ball'"), await J.evaluate(G))

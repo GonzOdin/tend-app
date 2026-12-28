@@ -30,6 +30,7 @@ npm run dev                     # http://localhost:8787
 npm test                        # the server's rules, privacy and alerts
 python3 test/play.py            # two simulated phones play a few rounds (needs Playwright and Chrome)
 python3 test/ideas.py           # the new ideas, switched off and on
+python3 test/camps.py           # joining from a camp you already have, and the 12 x 12 board
 ```
 
 `src/` is the server. `public/` is the game: `app.js` (campsite and sky), `room.js` and `things.js` (cabin), `land.js` (home trail), `play.js` (drawing), `ideas.js` (new ideas behind a switch), `net.js` (friends, invites, alerts).

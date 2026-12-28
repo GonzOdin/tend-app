@@ -2,7 +2,8 @@
    1. A visitor: the night after you two play, an animal comes by and leaves each of you a different find.
    2. A little something: a one-tap hello when drawing feels like too much. Anyone can receive one; sending needs the switch.
    3. Seasonal words. They come back every year, so nobody misses out.
-   4. Tending the fire alone no longer pays. Time together does. */
+   4. Tending the fire alone no longer pays. Time together does.
+   5. A 12 x 12 drawing board, so each square is easier to hit with a thumb (boardN in play.js). */
 
 /* ---------- finds: small things for the cabin that can't be crafted ---------- */
 const find = (n, w, d, h, c, b, x = {}) => ({ n, g: 'find', k: 'small', w, d, h, mat: 'clink', c, b, ...x });

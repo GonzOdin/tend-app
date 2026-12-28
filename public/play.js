@@ -1,8 +1,8 @@
 /* Draw and guess: one of you draws, the other guesses, then you switch.
    No timer, no score, no streak. Every finished drawing can hang in the cabin.
-   Uses helpers from index.html once running. A drawing is a 16 x 16 string of palette characters; the first ones made were 24 x 24 and still load. */
+   Uses helpers from index.html once running. A drawing is a square string of palette characters: 16 x 16, or 12 x 12 with the new ideas on (whoever draws sets it for that round). The first ones made were 24 x 24 and still load. */
 
-const GN = 16, BLANK = '0'.repeat(GN * GN), side = px => Math.round(Math.sqrt(px.length)), INKS = '0123456789abcd';
+const blank = n => '0'.repeat(n * n), boardN = () => S.lab ? 12 : 16, side = px => Math.round(Math.sqrt(px.length)), INKS = '0123456789abcd';
 const PALC = ['#fff4dc', '#2b2024', '#8b8c9c', '#8a5a3c', '#d9a86c', '#d9573f', '#ff9b3d', '#ffd35c', '#6fb07a', '#3f7d56', '#7fb8e8', '#33559f', '#8a5fc4', '#f3a6c0'];
 const PALN = ['Eraser', 'Black', 'Grey', 'Brown', 'Tan', 'Red', 'Orange', 'Yellow', 'Light green', 'Dark green', 'Sky blue', 'Blue', 'Purple', 'Pink'];
 const WORDS = 'campfire,guitar,pizza,snail,umbrella,moon,lighthouse,sock,whale,turntable,coffee,ghost,kite,rainbow,robot,sandwich,snowman,teapot,turtle,volcano,owl,pineapple,train,headphones,disco ball,dog,goat,canoe,backpack,octopus,sunflower,bridge,ladder,key,jellyfish,taco,candle,telescope,spider,piano,frog,anchor,skateboard,cloud,cheese,rocket,glasses'.split(',');
@@ -15,13 +15,14 @@ const artItem = N => ({
   n: 'Drawing', g: '', k: 'wall', w: N + 2, d: 1, h: N + 2, mat: 'wood', raw: 1, pic: 1, c: [[W3, 0], [INK, 0], [WW, 0], ['#8e3b3a', 0], ['#3f7d6c', 0]],
   b: (m, s, id) => { let px = (artOf(id) || {}).px || ''; if (px.length !== N * N) px = '0'.repeat(N * N); const r = [[0, 0, 0, N + 2, 1, N + 2, m], [1, 1, 1, N, 0, N, PALC[0]]]; for (let y = 0; y < N; y++)for (let x = 0; x < N;) { const k = px[y * N + x]; let n = 1; while (x + n < N && px[y * N + x + n] === k) n++; if (k !== '0') r.push([1 + x, 1, N - y, n, 0, 1, PALC[INKS.indexOf(k)]]); x += n } return r }
 });
-IT.art = artItem(24); IT.art16 = artItem(16);
+IT.art = artItem(24); IT.art16 = artItem(16); IT.art12 = artItem(12);
+const artKind = px => ({ 12: 'art12', 16: 'art16' })[side(px)] || 'art';
 
 /* the easel by the fire */
 const easel = (c, x, y, f) => {
   const g = f.game || {}, px = g.px && g.ph !== 'pick' ? g.px : null; x = Math.round(x); y = Math.round(y);
   R(c, x - 9, y, 19, 2, '#0000002e'); R(c, x - 7, y - 16, 1, 17, '#8a5a3c'); R(c, x + 7, y - 16, 1, 17, '#8a5a3c'); R(c, x, y - 25, 1, 24, '#6b432f');
-  R(c, x - 9, y - 23, 18, 18, '#cf9463'); R(c, x - 8, y - 22, 16, 16, PALC[0]); if (px) paintPx(c, px, x - 8, y - 22, 16); R(c, x - 10, y - 5, 20, 2, '#a5703f'); R(c, x - 5, y - 6, 2, 1, '#d9573f'); R(c, x - 1, y - 6, 2, 1, '#5b86ff')
+  R(c, x - 9, y - 23, 18, 18, '#cf9463'); R(c, x - 8, y - 22, 16, 16, PALC[0]); if (px) { const n = Math.min(16, side(px)), o = 16 - n >> 1; paintPx(c, px, x - 8 + o, y - 22 + o, n) } R(c, x - 10, y - 5, 20, 2, '#a5703f'); R(c, x - 5, y - 6, 2, 1, '#d9573f'); R(c, x - 1, y - 6, 2, 1, '#5b86ff')
 };
 const easelAt = (w, h) => { const g = geo(w, h); return [w / 2 + Math.min(47, w * .39), g.hz + (h - g.hz) * .66] };
 
@@ -61,17 +62,17 @@ const soloUI = () => {
   }
   board()
 };
-const board = () => { const px = G().px || BLANK, v = $('#cvDraw'), n = side(px); if (v.width !== n) v.width = v.height = n; $('#pPad').style.setProperty('--n', n); paintPx(v.getContext('2d'), px) };
+const board = () => { const px = G().px || blank(boardN()), v = $('#cvDraw'), n = side(px); if (v.width !== n) v.width = v.height = n; $('#pPad').style.setProperty('--n', n); paintPx(v.getContext('2d'), px) };
 const finish = ok => { const f = F(), g = G(); g.ph = 'done'; g.ok = ok; g.art = 'a' + S.n++; f.art.push({ id: g.art, px: g.px, w: label(g), word: g.word || '', by: g.who, day: today() }); if (f.art.length > 40) { const hung = new Set([...f.room.it, ...f.room.inv].map(o => o.a)), i = f.art.findIndex(a => !hung.has(a.id)); if (i >= 0) f.art.splice(i, 1) } const first = f.done.play !== today(); f.done.play = today(); f.talk = f.last = f.sat = today(); f.hold = 0; played(f, { d: nightOf(Date.now()), n: f.art.length, by: g.who, w: label(g) }); if (first) earn(roundPay()); g.prize = first; fx('chime'); grow(f, first ? 1 : 0, ''); playUI() };
 const wrong = t => { guessed.push(t); fx('paper', 1); playUI() };
 const setTurn = (who, pass) => { F().game = { who, ph: 'pick', pass }; picks = []; guessed = []; opts = []; undoPx = []; save(); playUI() };
 
 const PLAY = {
   play() { const f = F(); G(); if (f.net) { picks = []; undoPx = []; go('draw'); playUI(); pull(f); return } guessed = []; opts = []; undoPx = []; go('draw'); playUI() },
-  pw(b) { const p = b.dataset ? picks[+b.dataset.i] : b, g = G(); g.word = p.w || ''; g.m = p.m || null; g.px = BLANK; g.ph = 'draw'; picks = []; undoPx = []; save(); playUI() },
+  pw(b) { const p = b.dataset ? picks[+b.dataset.i] : b, g = G(); g.word = p.w || ''; g.m = p.m || null; g.px = blank(boardN()); g.ph = 'draw'; picks = []; undoPx = []; save(); playUI() },
   pshuf() { newPicks(); playUI() },
   pink(b) { ink = b.dataset.k; playUI() }, psize() { brush = brush % 3 + 1; playUI() }, pfill() { fillOn = !fillOn; playUI() },
-  pundo() { const u = undoPx.pop(); if (u) { G().px = u; save(); playUI() } }, pclear() { const g = G(); undoPx.push(g.px); g.px = BLANK; save(); playUI() },
+  pundo() { const u = undoPx.pop(); if (u) { G().px = u; save(); playUI() } }, pclear() { const g = G(); undoPx.push(g.px); g.px = blank(side(g.px)); save(); playUI() },
   psend() { const g = G(); if ([...g.px].filter(c => c !== '0').length < 5) { toast('Draw a little something first.'); return } if (F().net) { netSend(); return } g.ph = 'sent'; guessed = []; opts = []; save(); fx('paper'); playUI() },
   phand() { const g = G(); g.pass = 1; if (g.ph === 'sent') { g.ph = 'guess'; g.hint = 0 } guessed = []; opts = []; picks = []; save(); playUI() },
   pback() { const g = G(); g.pass = 0; g.ph = 'guess'; g.hint = 0; guessed = []; opts = []; save(); playUI() },
@@ -84,7 +85,7 @@ const PLAY = {
   hang(b) { shut(); hangArt(b.dataset.id) },
   sketch() { const f = F(), hung = new Set([...f.room.it, ...f.room.inv].map(o => o.a)); sheet(`<h2 id="dT">Sketchbook</h2><p>Everything you and ${esc(f.name)} have drawn.</p><div class="cards book">${[...f.art].reverse().map(a => `<button class="card" data-a="hang" data-id="${a.id}"${f.stage < 3 || hung.has(a.id) ? ' disabled' : ''}><img alt="" src="${pxURL(a.px)}"><span>${esc(a.w)}</span><small>${a.by === 'me' ? 'You' : esc(f.name)}, ${ym(a.day)}${hung.has(a.id) ? '<br>In the cabin' : f.stage > 2 ? '<br>Tap to hang' : ''}</small></button>`).join('')}</div><div class="two"><button data-a="shut" style="grid-column:1/-1">Close</button></div>`) }
 };
-const hangArt = id => { const f = F(), g = f.game; if (g && g.ph === 'done' && f.net) netNext(1); else if (g && g.ph === 'done') f.game = { who: g.who === 'me' ? 'them' : 'me', ph: 'pick', pass: 0 }; hist = []; f.room.inv.unshift({ d: side(artOf(id).px) === 16 ? 'art16' : 'art', c: 0, a: id }); save(); go('cabin'); fx('craft'); toast('Framed. Drag it onto a wall.') };
+const hangArt = id => { const f = F(), g = f.game; if (g && g.ph === 'done' && f.net) netNext(1); else if (g && g.ph === 'done') f.game = { who: g.who === 'me' ? 'them' : 'me', ph: 'pick', pass: 0 }; hist = []; f.room.inv.unshift({ d: artKind(artOf(id).px), c: 0, a: id }); save(); go('cabin'); fx('craft'); toast('Framed. Drag it onto a wall.') };
 
 const playHands = () => {
   const v = $('#cvDraw'); let last = null; const N = () => side(G().px);

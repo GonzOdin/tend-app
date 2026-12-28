@@ -11,7 +11,7 @@ async def phone(b, name, **k):
     pg = await cx.new_page(); pg.er = []; pg.on('pageerror', lambda e: pg.er.append(str(e))); pg.on('console', lambda m: pg.er.append(m.text) if m.type == 'error' and 'status of 4' not in m.text and 'DISCONNECTED' not in m.text else 0); pg.name = name; return pg
 async def shot(p, f): await p.wait_for_timeout(250); await p.screenshot(path=f'{OUT}{f}.png')
 async def draw(p, strokes):
-    r = await p.locator('#cvDraw').bounding_box(); c = r['width'] / 16
+    r = await p.locator('#cvDraw').bounding_box(); c = r['width'] / await p.evaluate('side(G().px)')
     for ink, pts in strokes:
         await p.tap(f'[data-a=pink][data-k="{ink}"]'); x, y = pts[0]; await p.mouse.move(r['x'] + (x + .5) * c, r['y'] + (y + .5) * c); await p.mouse.down()
         for x, y in pts[1:]: await p.mouse.move(r['x'] + (x + .5) * c, r['y'] + (y + .5) * c, steps=4)

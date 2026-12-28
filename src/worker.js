@@ -83,7 +83,7 @@ export class Camp extends DurableObject {
     switch (d.op) {
       case 'draw': {
         const word = cleanWord(d.word); if (!word) return no(400, 'word');
-        if (!/^[0-9a-d]{256}$/.test(d.px) || d.px.replace(/0/g, '').length < 5) return no(400, 'drawing');
+        if (!/^(?:[0-9a-d]{144}|[0-9a-d]{256})$/.test(d.px) || d.px.replace(/0/g, '').length < 5) return no(400, 'drawing');
         if (g.by !== s || g.ph !== 'pick') return done({ stale: true });
         c.cur = { n: g.n, by: s, ph: 'guess', word, px: d.px, hint: 0, tries: [] }; this.save(); this.tell(o);
         this.alert(o, { title: `${me.name} left a drawing by the fire`, body: 'Can you guess it?' }); return done();

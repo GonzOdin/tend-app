@@ -22,7 +22,17 @@ const T={
  sec:{l:'Secret',c:'#5b86ff',p:'Something only {n} knows about me is __',h:'where I go when I need quiet'},
  mil:{l:'Milestone',c:'#ffffff',p:'{n} was there when I __',h:'moved into my first place'},
  pet:{l:'Pet',c:'#ff9fbd',p:'The time {n} and I took care of __',h:'the cat who hated everyone'}};
-const say=(s,n)=>T[s.ty].p.replace('{n}',n).replace('__',s.x);
+/* ways to start a pet memory. A star keeps its place in this list as `v` (none means the first), so only ever add to the end */
+const PETS=[
+ [T.pet.p,T.pet.h,x=>`Was just thinking about ${x}.`],
+ ['{n}’s pet always __','steals my seat',x=>`Still thinking about how your pet always ${x}.`],
+ ['My pet thinks {n} is __','the best lap in town',x=>`My pet still thinks you’re ${x}.`],
+ ['{n} and I will never get over __','the dog in the raincoat',x=>`Still not over ${x}.`],
+ ['The animal that makes me think of {n} is __','that goose at the park',x=>`Thinking of ${x}, which means thinking of you.`],
+ ['{n} and I both miss __','Biscuit, who ate the cake',x=>`Been missing ${x}. I bet you have too.`],
+ ['__','Biscuit ate the whole birthday cake',x=>`This came back to me today: ${x}.`]],OWN=6;
+const ask=s=>s.ty==='pet'?PETS[s.v]||PETS[0]:[T[s.ty].p,T[s.ty].h];
+const say=(s,n)=>ask(s)[0].replace('{n}',n).replace('__',s.x);
 const K={b:'#8a5a3c',d:'#4a2c22',o:'#ff9b3d',y:'#ffd35c',g:'#6fb07a',G:'#3f7d56',w:'#fff4dc',r:'#e0563c',p:'#f3a6c0',s:'#b9c6e8',u:'#5b86ff'};
 const GIFTS=[
  ['wood','Firewood',3,0,0,'......../..bbbb../.bwbbbb./..dddd../.bbbbbb./bwbbbwbb/.dddddd./........'],
@@ -199,12 +209,12 @@ const grow=(f,n,msg)=>{const open0=openSet(f);f.acts+=n;let up=0;while(f.stage<4
 const openSet=f=>Object.keys(IT).filter(k=>IT[k].q&&IT[k].q[0](f));
 const later=(ms,fn)=>{clearTimeout(timer);timer=setTimeout(fn,ms)};
 const recall=f=>{const n=today(),c=f.stars.filter(s=>!s.quiet&&s.ty!=='sec'&&n-s.day>20);return c.sort((a,b)=>sc(b)-sc(a))[0];function sc(s){return Math.cos(TAU*(n-s.day)/365.25)+Math.min(2,(n-(s.seen||s.day))/365)}};
-const HELLO={tri:x=>`Thinking about when we got through ${x}. Glad it was you.`,fun:x=>`Still laughing about the time ${x}.`,mil:x=>`Remembered you were there when I ${x}. Thanks for that.`,pet:x=>`Was just thinking about ${x}.`,unr:()=>'You’ve been on my mind. How are you, really?'};
+const HELLO={tri:x=>`Thinking about when we got through ${x}. Glad it was you.`,fun:x=>`Still laughing about the time ${x}.`,mil:x=>`Remembered you were there when I ${x}. Thanks for that.`,pet:(x,v)=>(PETS[v]||PETS[0])[2](x),unr:()=>'You’ve been on my mind. How are you, really?'};
 const reach=()=>{const f=F(),m=recall(f);sheet(`<h2 id="dT">Reach out to ${esc(f.name)}?</h2><p>Only if you feel like it.</p>${m?`<div class="quote"><small>${starI(m.ty)}From your sky, ${ym(m.day,1)}</small>${esc(say(m,f.name))}</div>`:''}<div class="rows"><button class="go" data-a="hello"><span>Say a quick hello${S.lab?'<small style="color:#5b2f14">Writes a message for you to copy</small>':''}</span></button>${S.lab?littleRow(f):''}<button data-a="plan"><span>Plan something</span></button><button data-a="play"><span>${f.game&&f.game.who==='them'&&f.game.ph==='guess'?'Guess their drawing':'Draw and guess'}</span></button><button data-a="gifts"><span>Leave a gift</span></button><button data-a="talked"><span>We already talked</span></button><button data-a="shut"><span>Maybe later</span></button></div>`)};
 const compose=(title,msg,plan)=>{sheet(`<h2 id="dT">${title}</h2><p>Copy it into whatever you two already use.</p>${plan?`<div class="chips">${['Coffee','A walk','A call','Dinner','A show','Nothing much'].map((q,i)=>`<button data-a="idea" data-i="${i}" aria-pressed="${!i}">${q}</button>`).join('')}</div>`:''}<textarea id="msg" aria-label="Message"></textarea><div class="two"><button data-a="reach">Back</button><button class="go" data-a="copy">Copy message</button></div>`);$('#msg').value=msg};
 const IDEA=['get coffee','go for a walk','catch up on the phone','get dinner','go see something','hang out and do nothing much'];
-const memSheet=()=>{const f=F();draft=draft||{ty:'fun',x:'',quiet:false};const[a,b]=T[draft.ty].p.replace('{n}',f.name).split('__'),ed=draft.edit;
- sheet(`<h2 id="dT">${ed?'Change this memory':'Add a memory'}</h2><p>${ed?'Fix the words, or what kind it is.':'It becomes a star, and you find 2 stardust.'}</p><div class="chips" role="radiogroup" aria-label="Kind of memory">${Object.entries(T).map(([k,q])=>`<button role="radio" data-a="ty" data-ty="${k}" aria-checked="${k===draft.ty}">${starI(k)}${q.l}</button>`).join('')}</div><label><span>${esc(a)}…${esc(b)}</span><input id="fill" autocomplete="off" maxlength="120" placeholder="${esc(T[draft.ty].h)}"></label><label class="ck"><input type="checkbox" id="quiet"${draft.quiet?' checked':''}>Tender one. Bring it up less.</label><div class="two">${ed?'<button data-a="lose">Remove</button><button class="go" data-a="savemem">Save</button>':'<button data-a="shut">Not now</button><button class="go" data-a="place">Place its star</button>'}</div>`);$('#fill').value=draft.x};
+const memSheet=()=>{const f=F();draft=draft||{ty:'fun',x:'',quiet:false};const[p,hint]=ask(draft),pet=draft.ty==='pet',own=pet&&draft.v===OWN,[a,b]=p.replace('{n}',f.name).split('__'),ed=draft.edit;
+ sheet(`<h2 id="dT">${ed?'Change this memory':'Add a memory'}</h2><p>${ed?'Fix the words, or what kind it is.':'It becomes a star, and you find 2 stardust.'}</p><div class="chips" role="radiogroup" aria-label="Kind of memory">${Object.entries(T).map(([k,q])=>`<button role="radio" data-a="ty" data-ty="${k}" aria-checked="${k===draft.ty}">${starI(k)}${q.l}</button>`).join('')}</div><label><span>${own?'A pet story, your way':esc(a)+'…'+esc(b)}</span><input id="fill" autocomplete="off" maxlength="120" placeholder="${esc(hint)}"></label>${pet?`<div class="two sw"><button data-a="petstart">Start it differently</button><button data-a="petown" aria-pressed="${own}">My own words</button></div>`:''}<label class="ck"><input type="checkbox" id="quiet"${draft.quiet?' checked':''}>Tender one. Bring it up less.</label><div class="two">${ed?'<button data-a="lose">Remove</button><button class="go" data-a="savemem">Save</button>':'<button data-a="shut">Not now</button><button class="go" data-a="place">Place its star</button>'}</div>`);$('#fill').value=draft.x};
 /* crafting */
 let ctab='big';const TABS=[['big','Furniture'],['small','Small things'],['wall','Walls, rugs'],['keep','Keepsakes']];
 const purse=()=>`<div class="purse">${matHTML()}</div>`;
@@ -232,7 +242,7 @@ let A;const wire=()=>{A={...PLAY,...IDEAS,tocamp(b){goCamp(+b.dataset.i)},
  real(e,p,n,msg){if(S.lab)p+=e-1;const f=F(),first=f.done.real!==today();if(!f.stage){f.stage=1;f.acts=1}f.talk=f.last=f.sat=today();f.hold=0;f.ask=null;f.done.real=today();if(f.net)warm(f);shut();if(view!=='camp')go('camp');fx('chime');later(250,()=>{if(first)earn([p,0,e]);grow(f,first?n:0,first?msg+' '+gain([p,0,e])+'.':msg)})},
  notyet(){F().ask=null;save();sync();toast('No rush.')},who(){whoSheet()},tonight(b){A.open(b)},
  gone(b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to be sure';return}if(F().net)leave(F());S.f=S.f.filter(f=>f.id!==cur);save();shut();cur=null;go('home')},
- hello(){const f=F(),m=recall(f);compose('Say hello','Hey '+f.name+'! '+(m?HELLO[m.ty](m.x):'You crossed my mind today. How are you?'))},
+ hello(){const f=F(),m=recall(f);compose('Say hello','Hey '+f.name+'! '+(m?HELLO[m.ty](m.x,m.v):'You crossed my mind today. How are you?'))},
  plan(){compose('Plan something',`Hey ${F().name}, want to ${IDEA[0]} sometime this week?`,1)},
  idea(b){D.querySelectorAll('[data-a=idea]').forEach(q=>q.setAttribute('aria-pressed',q===b));$('#msg').value=`Hey ${F().name}, want to ${IDEA[b.dataset.i]} sometime this week?`},
  copy(){const m=$('#msg');navigator.clipboard.writeText(m.value).then(()=>{F().ask=today();save();shut();if(view!=='camp')go('camp');sync();toast('Copied. Paste it to '+F().name+'.')}).catch(()=>{m.focus();m.select();toast('Selected. Copy it from the box.')})},
@@ -246,16 +256,17 @@ let A;const wire=()=>{A={...PLAY,...IDEAS,tocamp(b){goCamp(+b.dataset.i)},
  undo(){const h=hist.pop();if(!h)return;F().room=JSON.parse(h);sel=null;save();panel();music();fx('paper',1)},
  movet(){setMove(!moveOn,1);fx('click')},moveit(){setMove(true,1);fx('click')},
  turnit(){turnSel()},paint(){const it=RM().it.find(o=>o.i===sel);if(it){change(()=>{it.c=((it.c||0)+1)%IT[it.d].c.length;bounce[it.i]=clock()});fx('click')}},away(){const it=RM().it.find(o=>o.i===sel);if(it){sel=null;change(r=>takeAway(r,it));fx('paper');music()}},desel(){sel=null;panel()},
- ty(b){draft.ty=b.dataset.ty;memSheet()},
+ ty(b){if(draft.ty!==b.dataset.ty){draft.ty=b.dataset.ty;draft.v=draft.ty==='pet'?1:undefined}memSheet()},
+ petstart(){draft.v=((draft.v||0)+1)%OWN;memSheet()},petown(){draft.v=OWN;memSheet();$('#fill').focus()},
  place(){if(!draft.x.trim()){$('#fill').focus();toast('Fill in the blank first.');return}draft.x=draft.x.trim().replace(/\.$/,'');shut();back=0;mode='place';pick1=null;ghost=[0,.5];go('sky')},
- edit(b){const s=F().stars.find(q=>q.id===b.dataset.id);draft={ty:s.ty,x:s.x,quiet:!!s.quiet,edit:s.id};memSheet()},
- savemem(){const s=F().stars.find(q=>q.id===draft.edit);if(!draft.x.trim())return;Object.assign(s,{ty:draft.ty,x:draft.x.trim().replace(/\.$/,''),quiet:draft.quiet});draft=null;save();card(s)},
+ edit(b){const s=F().stars.find(q=>q.id===b.dataset.id);draft={ty:s.ty,v:s.v,x:s.x,quiet:!!s.quiet,edit:s.id};memSheet()},
+ savemem(){const s=F().stars.find(q=>q.id===draft.edit);if(!draft.x.trim())return;Object.assign(s,{ty:draft.ty,v:draft.v,x:draft.x.trim().replace(/\.$/,''),quiet:draft.quiet});draft=null;save();card(s)},
  lose(b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to be sure';return}const f=F(),id=draft.edit;f.stars=f.stars.filter(s=>s.id!==id);f.links=f.links.filter(l=>!l.includes(id));for(const k of['it','inv'])f.room[k]=f.room[k].filter(o=>o.m!==id);if(f.game&&f.game.m===id&&f.game.ph!=='done')f.game={who:f.game.who,ph:'pick'};draft=null;save();shut();toast('Gone.')},
  movestar(b){const s=F().stars.find(q=>q.id===b.dataset.id),a=s.a+rot(today()-Math.round(back)*30.44);draft={ty:s.ty,move:s.id};ghost=[s.r*Math.sin(a),s.r*Math.cos(a)];mode='place';pick1=null;shut();skyUI()},
  unplace(){mode='look';ghost=null;draft=null;skyUI()},
  keep(){const f=F(),d=Math.round(today()-Math.round(back)*30.44),[x,y]=ghost,pos={r:Math.hypot(x,y),a:Math.atan2(x,y)-rot(d)};
   if(draft.move){Object.assign(f.stars.find(q=>q.id===draft.move),pos);born[draft.move]=clock();mode='look';ghost=null;draft=null;save();skyUI();fx('chime');return}
-  const first=f.done.star!==today(),s={id:'s'+S.n++,ty:draft.ty,x:draft.x,quiet:draft.quiet,day:today(),...pos};f.stars.push(s);born[s.id]=clock();f.done.star=today();mode='look';ghost=null;draft=null;save();skyUI();fx('chime');
+  const first=f.done.star!==today(),s={id:'s'+S.n++,ty:draft.ty,v:draft.v,x:draft.x,quiet:draft.quiet,day:today(),...pos};f.stars.push(s);born[s.id]=clock();f.done.star=today();mode='look';ghost=null;draft=null;save();skyUI();fx('chime');
   later(1700,()=>{go('camp');later(400,()=>{f.last=today();if(!f.stage)f.lit=today();if(first)earn([0,2,0]);else earn([0,1,0]);grow(f,1,'A new star. '+gain([0,first?2:1,0])+'.');later(2300,reach)})})},
  line(){mode=mode==='line'?'look':'line';pick1=null;skyUI()},
  album(){const f=F(),l=[...f.stars].sort((a,b)=>b.day-a.day);sheet(`<h2 id="dT">Album</h2><p>${l.length?'Pick one to find it in the sky.':'Empty for now. Add a memory and it lands here.'}</p><div class="rows">${l.map(s=>`<button data-a="find" data-id="${s.id}"><span><small>${starI(s.ty)}${T[s.ty].l}, ${ym(s.day,1)}</small>${esc(say(s,f.name))}</span></button>`).join('')}</div>`)},
